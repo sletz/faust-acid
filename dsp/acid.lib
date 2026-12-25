@@ -51,11 +51,12 @@ at = library("acidtables.lib");
 
 //****************************** Internal: the steps of a filter ******************************
 // A filter is here a function of its states and of a sample, that gives its new states and its output. `_one` runs it once for each
-// sample, `_four` four times, on four signals that are the four quarters of a sample. `live` is 0 to empty the states.
+// sample, `_four` four times, on four signals that are the four quarters of a sample. `live` is 0 to empty the states, `n` is their number.
 _one(n, live, step) = (step ~ par(i, n, *(live))) : par(i, n, !), _;
 _four(n, live, step) = (seq(i, 4, (step, si.bus(3)) : (si.bus(n), ro.cross1n(3))) ~ par(i, n, *(live))) : par(i, n, !), si.bus(4);
 _rate = 4 * ma.SR;
 
+// First-order filters: a high pass, then an all-pass. The states are the last input and the last output.
 _high(f, rate, x1, y1, x) = x, y, y with {
   a = exp(-2 * ma.PI * f / rate);
   y = 0.5 * (1 + a) * (x - x1) + a * y1;
@@ -72,8 +73,10 @@ _variable(f, k, s1, s2, x) = band + g * high, low + g * band, low, band with {
   band = g * high + s1;
   low = g * band + s2;
 };
+// k is one over the Q
 _low(f, k, s1, s2, x) = _variable(f, k, s1, s2, x) : _, _, _, !;
 _notch(f, k, s1, s2, x) = _variable(f, k, s1, s2, x) : _, _, !, x - k * _;
+// The elliptic low pass before the rate is divided by four: six sections. `_decimated` keeps one quarter out of four.
 _section(k, s1, s2, x) = c(2) * x - c(4) * y + s2, c(3) * x - c(5) * y, y with { c(i) = ba.take(i, at.section(k)); y = c(1) * x + s1; };
 _elliptic(live) = seq(i, 6, _four(2, live, _section(i))) : par(i, 4, *(at.gain));
 _decimated(live) = _elliptic(live) : !, !, !, _;
@@ -82,6 +85,7 @@ _decimated(live) = _elliptic(live) : !, !, !, _;
 // A knob that somebody turns, without a click. It starts at its place, and not at 0
 _glide(ms, x) = loop ~ _ with { loop(y) = ba.if(1', y + (1 - ba.tau2pole(ms / 1000)) * (x - y), x); };
 _frac(x) = x - floor(x);
+// A value of a list chosen while the program runs; a polynomial, from its coefficients, the constant first
 _pick(list, i) = list : ba.selectn(outputs(list), int(i));
 _horner(x, (c, cs)) = c + x * _horner(x, cs);
 _horner(x, c) = c;
@@ -89,9 +93,11 @@ _horner(x, c) = c;
 //****************************** Internal: the oscillator, four times in a sample ******************************
 // The phase goes from 0 to 1, and comes back to 0 with `live`
 _oscillator(live, shape, freq) = par(i, 4, ma.neg(wave(start + i * step : _frac))) with {
+  // how far the phase goes in a quarter of a sample; `start`: the phase of the first quarter
   step = freq / _rate;
   start = (\(p).(_frac(p * live + 4 * step)) ~ _)' * live;
-  // The wave that has all its partials under the Nyquist frequency, or almost
+  // The wave that has all its partials under the Nyquist frequency, or almost: the table holds it ten times, with half the partials each
+  // time, and `poor` is where the right one starts
   poor = sum(i, at.mips - 1, step * at.size >= pow(2, i - 1)) * at.size;
   wave(p) = (1 - shape) * read(at.saw) + 0.5 * shape * read(at.square) with {
     x = p * at.size;
@@ -106,6 +112,7 @@ _oscillator(live, shape, freq) = par(i, 4, ma.neg(wave(start + i * step : _frac)
 // Its coefficients: polynomials of Open303, that replace the exact formulas, and are the instrument
 _coefficients(mode, cutoff, resonance) = ba.if(acid, b, 1 + a), ba.if(acid, k * r, r * around), (1 + (k / 17 - 1) * r) * (1 + r) with {
   acid = mode == 15;
+  // w: the frequency, in radians per quarter of a sample; r: the resonance, that grows fast at the start of the knob
   w = 2 * ma.PI * min(20000, max(200, cutoff)) / _rate;
   r = (1 - exp(-3 * resonance)) / (1 - exp(-3));
   // The ladder of the fifteen other responses
@@ -118,7 +125,9 @@ _coefficients(mode, cutoff, resonance) = ba.if(acid, b, 1 + a), ba.if(acid, k * 
   b = (0.00045522346 + 6.1922189 * f) / (1 + 12.358354 * f + 4.4156345 * f * f);
   k = _horner(f, (16.998792, 213.87126, 614.95611, -476.47308, -5837.7917, 7198.6997, 1));
 };
-// One pass: the high pass in the feedback, then the four poles
+// One pass: the high pass in the feedback, then the four poles. The states: two for the high pass, four for the poles. b: how far a pole
+// goes at each pass, k: the feedback, g: the gain of the ladder of the instrument. `acid` chooses between the two ladders, both always
+// computed.
 _ladder(mode, b, k, g, fx, fy, y1, y2, y3, y4, x) = (_high(150, _rate, fx, fy, k * y4) : _, _, !), par(i, 4, ba.if(acid, one(i), other(i))), ba.if(acid, 2 * g * a4, mixed) with {
   acid = mode == 15;
   back = _high(150, _rate, fx, fy, k * y4) : !, !, _;
@@ -148,6 +157,7 @@ _ladder(mode, b, k, g, fx, fy, y1, y2, y3, y4, x) = (_high(150, _rate, fx, fy, k
   r4 = r3 + a * (r3 - p4);
   mixed = 8 * (r0 * of(0) + r1 * of(1) + r2 * of(2) + r3 * of(3) + r4 * of(4));
   //         flat   low pass           high pass          band pass
+  // how much of the input and of each pole: each response is a sum of the five
   of(0) = _pick((1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1), mode);
   of(1) = _pick((0, 1, 0, 0, 0, -1, -2, -3, -4, 0, 0, 1, 0, 1, 1, 0), mode);
   of(2) = _pick((0, 0, 1, 0, 0, 0, 1, 3, 6, 1, 0, -3, 1, -2, -1, 0), mode);
@@ -217,9 +227,11 @@ _filter(live, mode, cutoff, resonance) = _four(6, live, _ladder(mode, coefficien
 //--------------------------------------------------------------------------------------------
 declare voice license "GPL-3.0-or-later";
 voice = environment {
+  // The oscillator: from 0 to 1, Hz, semitones
   shape = 0.85;
   tuning = 440;
   bend = 0;
+  // The filter: Hz, from 0 to 1, from 0 to 1, ms, from 0 to 1, ms, one of 16 responses
   cutoff = 500;
   resonance = 0.5;
   envelope = 0.25;
@@ -227,8 +239,10 @@ voice = environment {
   accent = 0.5;
   accentDecay = 200;
   mode = 15;
+  // ms
   slide = 60;
   attack = 0;
+  // The level: ms, from 0 to 1, ms, a gain
   ampDecay = 1230;
   ampSustain = 0;
   ampRelease = 1;
@@ -236,8 +250,11 @@ voice = environment {
   running = 0;
   show(x) = x;
 
+  // The oscillator and the ladder run four times in each sample. A high pass before the ladder; after the decimation, an all-pass, a high
+  // pass and a notch. All four are under 45 Hz: they change the shape of the wave more than its timbre.
   sound(key, accented, gate, strike) = _oscillator(live, _glide(5, shape), pitch) : _four(2, live, _high(44.486, _rate)) : _filter(live, mode, opening, _glide(5, resonance))
       : _decimated(live) : _one(2, live, _all(14.008, ma.SR)) : _one(2, live, _high(24.167, ma.SR)) : _one(2, live, _notch(7.5164, wide)) : *(level) : *(_glide(5, volume)) with {
+    // 4.7 octaves, as one over the Q; `pole`: of a time constant
     wide = 2 * ma.sinh(0.5 * log(2) * 4.7 * w / sin(w)) with { w = 2 * ma.PI * 7.5164 / ma.SR; };
     pole(ms) = ba.tau2pole(ms / 1000);
 
@@ -246,9 +263,12 @@ voice = environment {
     pitch = min(20000, (\(f).(ba.if(strike, target, target + pole(slide) * (f - target))) ~ _) * pow(2, bend / 12));
 
     // The envelope of the filter, then the one that the attack softens, and the one of the accents, that a next accent finds not yet empty
+    // `contour`: 1 at the strike, then an exponential; `follow`: x with some delay, still while the voice sleeps; `boost`: what the accent
+    // adds
     contour = \(e).(ba.if(strike, 1, e * ba.if(accented, pole(accentDecay), pole(decay)))) ~ _;
     follow(ms, x) = \(y).(ba.if(awake, x + pole(ms) * (y - x), y)) ~ _;
     boost = accented * _glide(5, accent);
+    // the frequency of the filter: `scale` octaves of envelope over the knob, `offset` of them below it, and the accent in octaves too
     opening = min(20000, max(200, hertz * pow(2, scale * (follow(attack, contour) - offset) + boost * follow(15, contour * accented)))) : show;
     hertz = _glide(5, cutoff);
     amount = _glide(5, envelope);
@@ -264,7 +284,9 @@ voice = environment {
     awake = strike | (running > 0) | (asleep' == 0);
     amplitude = tick ~ (_, _, _, _) with {
       tick(e0, s1, s2, asleep0) = e, smooth, (e < 1e-8) & (gate == 0) & (abs(out) < 1e-8) & (running == 0), out with {
+        // it falls to `ampSustain` while the note is held, then to 0; an accented note takes 50 ms to end
         e = ba.if(strike, 1, ba.if(gate, ampSustain + pole(ampDecay) * (e0 - ampSustain), e0 * ba.if(accented, pole(50), pole(ampRelease)))) : ended;
+        // A Butterworth low pass at 200 Hz. The envelope of the filter is added: an accented note is louder at its start
         lows = _low(200, sqrt(2), s1 * (1 - asleep0), s2 * (1 - asleep0), e + (gate > 0) * (0.45 + 4 * boost) * contour);
         smooth = lows : _, _, !;
         out = lows : !, !, ended;
@@ -383,6 +405,7 @@ filter(mode, cutoff, resonance, x) = 4 * x, 0, 0, 0 : _elliptic(1) : _filter(1, 
 //--------------------------------------------------------------------------------------------
 declare sequencer license "GPL-3.0-or-later";
 sequencer = environment {
+  // Beats per minute, a part of a step, then the values of each step s, from 0 to 15
   tempo = 120;
   length = 0.5;
   on(s) = 1;
@@ -413,9 +436,11 @@ _stepLength(tempo) = 15 * ma.SR / tempo;    // in samples
 // The step that plays, 1 when it begins, 1 when the clock starts. The time is counted in samples from the start of the step
 _clock(tempo, run, restart, position) = tick ~ (_, _) : _, !, _, _ with {
   start = run & ((run' == 0) | restart);
+  // the length of a step; `there`: the step where the host is
   long = _stepLength(tempo);
   there = floor(position + 1e-6);
   tick(s0, t0) = s, t, onset, start with {
+    // `next`: this step is over; `away`: how far the host is from here, in steps, the bar being a circle; `jump`: too far
     next = t0 + 1 >= long * (1 - 1e-6);
     away = position - (s0 + (t0 + 1) / long);
     jump = (position != position') & (abs(away - 16 * rint(away / 16)) > 0.01);
