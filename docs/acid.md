@@ -52,7 +52,7 @@ brackets.
 
 #### Usage
 
-```
+```faust
 voice.sound(key, accented, gate, strike) : _
 ```
 
@@ -79,7 +79,7 @@ Where:
 
 #### Example
 
-```
+```faust
 ac = library("acid.lib");
 ba = library("basics.lib");
 // A note, then one that slides to the octave
@@ -90,7 +90,7 @@ process = acid.sound(36 + 12 * checkbox("octave"), 0, gate, ba.impulsify(gate));
 
 #### Test
 
-```
+```faust
 ac = library("acid.lib");
 ba = library("basics.lib");
 beat = ba.period(int(ba.sec2samp(0.25)));
@@ -105,7 +105,7 @@ The oscillator alone: waves without partials above the Nyquist frequency, read f
 
 #### Usage
 
-```
+```faust
 oscillator(shape, freq) : _
 ```
 
@@ -116,7 +116,7 @@ Where:
 
 #### Test
 
-```
+```faust
 ac = library("acid.lib");
 oscillator_test = ac.oscillator(0.85, 110);
 ```
@@ -131,7 +131,7 @@ The filter alone, for any sound. It works at four times the sampling rate.
 
 #### Usage
 
-```
+```faust
 _ : filter(mode, cutoff, resonance) : _
 ```
 
@@ -145,7 +145,7 @@ Where:
 
 #### Test
 
-```
+```faust
 ac = library("acid.lib");
 no = library("noises.lib");
 filter_test = 0.2 * no.noise : ac.filter(15, 800, 0.8);
@@ -166,7 +166,7 @@ number of the step, from 0 to 15.
 
 #### Usage
 
-```
+```faust
 sequencer.play(root, run, restart, position) : _,_,_,_
 ```
 
@@ -193,7 +193,7 @@ Where:
 
 #### Example
 
-```
+```faust
 ac = library("acid.lib");
 ba = library("basics.lib");
 line = ac.sequencer[note(s) = (0, 0, 12, 0, 3, 0, 10, 12) : ba.selectn(8, s % 8); accent(s) = s % 5 == 2; slide(s) = s % 8 > 5;];
@@ -202,7 +202,7 @@ process = line.play(33, checkbox("run"), 0, 0) : ac.voice[running = 1; resonance
 
 #### Test
 
-```
+```faust
 ac = library("acid.lib");
 sequencer_test = ac.sequencer[slide(s) = s % 4 == 1; octave(s) = s % 4 == 2;].play(36, 1, 0, 0) : ac.voice.sound;
 ```
