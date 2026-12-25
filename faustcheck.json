@@ -1,0 +1,14 @@
+{
+  "includes": ["dsp"],
+  "faustprobe": "rust",
+  "cases": [
+    {"dsp": "dsp/acid.dsp"},
+    {"dsp": "dsp/voice.dsp"},
+    {"dsp": "tests/line.dsp"},
+    {"dsp": "tests/note.dsp", "options": {
+      "pitch": {"notes": "24,33,36,45,48,60,72,84"},
+      "clicks": {"hold": {"gate": 1}, "controls": "/(Waveform|Tuning|Bend|Cutoff|Resonance|Envelope|Decay|Accent|Volume|Attack|Sustain)$"}}}
+  ],
+  "options": {},
+  "baselines": {}
+}

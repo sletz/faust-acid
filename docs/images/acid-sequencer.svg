@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Eight steps of the sequencer of acid.lib, and the signals that it makes</title>
+  <desc id="desc">At the top the steps: their notes, their octaves, their accents and their slides. At the bottom the key, the accent, the gate and the strike that the voice gets. A step that slides holds its note until the next one, that is not struck.</desc>
+  <style>
+    text { font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { font-style: italic }
+    .l { font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { font-weight: bold }
+    .box { stroke-width: 1.2 }
+    .halo { stroke-width: 4; paint-order: stroke }
+    .key { stroke-width: 2.2 }
+    .s { fill: none; stroke-width: 1.8 }
+    .w, .cell, .o { fill: none; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+    .o { stroke-width: 2.8 }
+    .c { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4 }
+    .thin { fill: none; stroke-width: 1 }
+    .steel, .brass, .felt { stroke-width: 1.2 }
+    .ghost { fill: none; stroke-width: 1.4; stroke-dasharray: 5 4 }
+    .page { fill: #ffffff; stroke: #d0d7de }
+    text { fill: #24292f }
+    .quiet, .rate, .l, .f { fill: #57606a }
+    .k { fill: #5f7a00 }
+    .b1 { fill: #fdf0e2 } .b2 { fill: #e2f3f0 } .b3 { fill: #e6eff9 } .b4 { fill: #f0ebf7 }
+    .box { fill: #ffffff; stroke: #6e7781 }
+    .key { stroke: #24292f }
+    .s, .w, .o { stroke: #24292f }
+    .c, .cell { stroke: #5f7a00 }
+    .thin { stroke: #57606a }
+    .is { fill: #24292f } .ic { fill: #5f7a00 }
+    .steel { fill: #9aa5af; stroke: #24292f } .brass { fill: #f08a55; stroke: #24292f }
+    .felt { fill: #c9b8a2; stroke: #24292f } .ghost { stroke: #5f7a00 } .glow { fill: #d8ee8c }
+    .on { fill: #24292f; font-weight: bold } .halo { stroke: #ffffff }
+    @media (prefers-color-scheme: dark) {
+    .page { fill: #0d1117; stroke: #30363d }
+    text { fill: #e6edf3 }
+    .quiet, .rate, .l, .f { fill: #9da7b1 }
+    .k { fill: #cdf03a }
+    .b1 { fill: #33241a } .b2 { fill: #12302c } .b3 { fill: #172536 } .b4 { fill: #271f36 }
+    .box { fill: #161b22; stroke: #6e7681 }
+    .key { stroke: #e6edf3 }
+    .s, .w, .o { stroke: #e6edf3 }
+    .c, .cell { stroke: #cdf03a }
+    .thin { stroke: #9da7b1 }
+    .is { fill: #e6edf3 } .ic { fill: #cdf03a }
+    .steel { fill: #8c96a0; stroke: #e6edf3 } .brass { fill: #ff7a3d; stroke: #e6edf3 }
+    .felt { fill: #8a7965; stroke: #e6edf3 } .ghost { stroke: #cdf03a } .glow { fill: #4c5c10 }
+    .on { fill: #24292f; font-weight: bold } .halo { stroke: #0d1117 }
+    }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="is"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ic"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="559" rx="12" class="page"/>
+  <rect x="130.0" y="52" width="101.5" height="494" rx="6" class="b4"/>
+  <rect x="234.5" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <rect x="339.0" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <rect x="443.5" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <rect x="548.0" y="52" width="101.5" height="494" rx="6" class="b4"/>
+  <rect x="652.5" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <rect x="757.0" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <rect x="861.5" y="52" width="101.5" height="494" rx="6" class="b1"/>
+  <text x="34" y="34" class="bt" text-anchor="start">Eight steps</text>
+  <text x="140" y="34" class="d" text-anchor="start">the note is in semitones over root</text>
+  <text x="182.2" y="72" class="k" text-anchor="middle">s = 0</text>
+  <text x="286.8" y="72" class="k" text-anchor="middle">s = 1</text>
+  <text x="391.2" y="72" class="k" text-anchor="middle">s = 2</text>
+  <text x="495.8" y="72" class="k" text-anchor="middle">s = 3</text>
+  <text x="600.2" y="72" class="k" text-anchor="middle">s = 4</text>
+  <text x="704.8" y="72" class="k" text-anchor="middle">s = 5</text>
+  <text x="809.2" y="72" class="k" text-anchor="middle">s = 6</text>
+  <text x="913.8" y="72" class="k" text-anchor="middle">s = 7</text>
+  <path d="M130 200.0 H966 M130 190.8 H966 M130 181.6 H966 M130 172.4 H966 M130 163.2 H966 M130 154.0 H966 M130 144.8 H966 M130 135.6 H966 M130 126.4 H966 M130 117.2 H966 M130 108.0 H966 M130 98.8 H966 M130 89.6 H966" class="thin" opacity="0.25"/>
+  <text x="122" y="199.5" class="l" text-anchor="end">0</text>
+  <text x="122" y="135.1" class="l" text-anchor="end">7</text>
+  <text x="122" y="89.1" class="l" text-anchor="end">12</text>
+  <text x="34" y="146" class="t" text-anchor="start">note</text>
+  <text x="34" y="162" class="k" text-anchor="start">note, octave</text>
+  <rect x="133.0" y="191.3" width="95.5" height="8.7" rx="3" class="brass"/>
+  <circle cx="162.2" cy="226" r="11" class="brass"/>
+  <text x="162.2" y="231" class="on" text-anchor="middle">A</text>
+  <circle cx="202.2" cy="226" r="11" class="box"/>
+  <text x="202.2" y="231" class="quiet" text-anchor="middle">S</text>
+  <rect x="237.5" y="191.3" width="95.5" height="8.7" rx="3" class="ic"/>
+  <circle cx="266.8" cy="226" r="11" class="box"/>
+  <text x="266.8" y="231" class="quiet" text-anchor="middle">A</text>
+  <circle cx="306.8" cy="226" r="11" class="glow"/>
+  <text x="306.8" y="231" class="t" text-anchor="middle">S</text>
+  <rect x="342.0" y="163.7" width="95.5" height="8.7" rx="3" class="ic"/>
+  <circle cx="371.2" cy="226" r="11" class="box"/>
+  <text x="371.2" y="231" class="quiet" text-anchor="middle">A</text>
+  <circle cx="411.2" cy="226" r="11" class="box"/>
+  <text x="411.2" y="231" class="quiet" text-anchor="middle">S</text>
+  <text x="495.8" y="156" class="k" text-anchor="middle">on(s) = 0</text>
+  <circle cx="475.8" cy="226" r="11" class="box"/>
+  <text x="475.8" y="231" class="quiet" text-anchor="middle">A</text>
+  <circle cx="515.8" cy="226" r="11" class="box"/>
+  <text x="515.8" y="231" class="quiet" text-anchor="middle">S</text>
+  <rect x="551.0" y="126.9" width="95.5" height="8.7" rx="3" class="brass"/>
+  <circle cx="580.2" cy="226" r="11" class="brass"/>
+  <text x="580.2" y="231" class="on" text-anchor="middle">A</text>
+  <circle cx="620.2" cy="226" r="11" class="box"/>
+  <text x="620.2" y="231" class="quiet" text-anchor="middle">S</text>
+  <rect x="655.5" y="80.9" width="95.5" height="8.7" rx="3" class="ic"/>
+  <circle cx="684.8" cy="226" r="11" class="box"/>
+  <text x="684.8" y="231" class="quiet" text-anchor="middle">A</text>
+  <circle cx="724.8" cy="226" r="11" class="glow"/>
+  <text x="724.8" y="231" class="t" text-anchor="middle">S</text>
+  <rect x="760.0" y="99.3" width="95.5" height="8.7" rx="3" class="ic"/>
+  <circle cx="789.2" cy="226" r="11" class="box"/>
+  <text x="789.2" y="231" class="quiet" text-anchor="middle">A</text>
+  <circle cx="829.2" cy="226" r="11" class="glow"/>
+  <text x="829.2" y="231" class="t" text-anchor="middle">S</text>
+  <rect x="864.5" y="145.3" width="95.5" height="8.7" rx="3" class="brass"/>
+  <circle cx="893.8" cy="226" r="11" class="brass"/>
+  <text x="893.8" y="231" class="on" text-anchor="middle">A</text>
+  <circle cx="933.8" cy="226" r="11" class="box"/>
+  <text x="933.8" y="231" class="quiet" text-anchor="middle">S</text>
+  <text x="34" y="230" class="k" text-anchor="start">accent, slide</text>
+  <path d="M130 352 H966" class="thin" opacity="0.6"/>
+  <text x="34" y="312.0" class="t" text-anchor="start">key</text>
+  <path d="M130.0 352.0 L339.0 352.0 L339.0 329.5 L548.0 329.5 L548.0 299.5 L652.5 299.5 L652.5 262.0 L757.0 262.0 L757.0 277.0 L861.5 277.0 L861.5 314.5 L966.0 314.5" class="cell"/>
+  <path d="M130 408 H966" class="thin" opacity="0.6"/>
+  <text x="34" y="395.0" class="t" text-anchor="start">accented</text>
+  <path d="M130.0 372.0 L234.5 372.0 L234.5 408.0 L548.0 408.0 L548.0 372.0 L652.5 372.0 L652.5 408.0 L861.5 408.0 L861.5 372.0 L966.0 372.0" class="s"/>
+  <path d="M130 464 H966" class="thin" opacity="0.6"/>
+  <text x="34" y="451.0" class="t" text-anchor="start">gate</text>
+  <path d="M130.0 428.0 L182.2 428.0 L182.2 464.0 L234.5 464.0 L234.5 428.0 L391.2 428.0 L391.2 464.0 L548.0 464.0 L548.0 428.0 L600.2 428.0 L600.2 464.0 L652.5 464.0 L652.5 428.0 L913.8 428.0 L913.8 464.0 L966.0 464.0" class="o"/>
+  <text x="122" y="356.0" class="l" text-anchor="end">36</text>
+  <text x="122" y="266.0" class="l" text-anchor="end">48</text>
+  <text x="34" y="507" class="t" text-anchor="start">strike</text>
+  <path d="M130 520 H966" class="thin" opacity="0.6"/>
+  <path d="M130.0 520 V486" class="o"/>
+  <path d="M234.5 520 V486" class="o"/>
+  <path d="M548.0 520 V486" class="o"/>
+  <path d="M652.5 520 V486" class="o"/>
+  <path d="M132.0 474 H180.2" class="thin" marker-start="url(#s)" marker-end="url(#s)"/>
+  <text x="187.2" y="478" class="k" text-anchor="start">length</text>
+  <text x="391.2" y="505" class="l" text-anchor="middle">it slides: no strike</text>
+  <text x="859.4" y="505" class="l" text-anchor="middle">two slides in a row</text>
+  <text x="130" y="540" class="l" text-anchor="start">15 / tempo seconds for each step</text>
+</svg>

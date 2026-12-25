@@ -1,0 +1,8 @@
+{
+ "line": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "In single precision the phase of the oscillator is not the same after a minute, and the first period of each note does not start at the same place. In double precision alone, the level of a bar already changes as much (1.1 %) from one to the next. The steps stay together. The page and the plugin compute in double precision."
+ }
+}

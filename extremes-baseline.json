@@ -1,0 +1,8 @@
+{
+ "comment": "Accepted deviations of `python -m faustcheck extremes`, each with its reason.",
+ "accepted": {
+  "acid": {
+   "max": "The highest note, an octave higher by the bend, with all the resonance, all the accent and the volume at 0 dB: the filter rings far above what a speaker can play. The original gives the same peak (62.8 against 62.8 on its highest note without the bend). On the notes of a bass it stays under 3."
+  }
+ }
+}

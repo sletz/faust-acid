@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e100d">
+<meta name="description" content="An acid bass synthesizer and its sixteen step sequencer, played in the browser: the Faust port of Open303 and of its JSFX port Acid Reign.">
+<title>Faust Acid</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230e100d'/%3E%3Cpath d='M5 27h9c5 0 6-16 10-16s4 20 11 20' fill='none' stroke='%23cdf03a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Faust Acid <small>version 0.5.0</small></h1>
+  <span id="status" role="status">Audio is off</span>
+  <a id="source" href="https://github.com/sletz/faust-acid">GitHub</a>
+  <button id="audio" class="lit">Start audio</button>
+</header>
+<main>
+  <section id="synth">
+    <canvas id="view" role="img" aria-label="The response of the filter, that moves with each note"></canvas>
+    <div id="knobs"></div>
+  </section>
+  <section id="sequencer">
+    <div id="bar">
+      <button id="play" aria-pressed="false">Play</button>
+      <div class="group"><span>Pattern</span><div id="patterns" role="radiogroup" aria-label="Pattern"></div></div>
+      <div class="group" id="tools">
+        <button id="left" title="Every step one place to the left" aria-label="Move the steps to the left">◀</button><button id="right" title="Every step one place to the right" aria-label="Move the steps to the right">▶</button>
+        <button id="invent" title="Writes another line in this pattern">Random</button><button id="clear" title="Empties this pattern">Clear</button>
+      </div>
+      <div id="time"></div>
+    </div>
+    <div id="grid" aria-label="The sixteen steps"></div>
+  </section>
+  <section id="keyboard">
+    <div id="keys" aria-label="Keyboard"></div>
+  </section>
+  <nav>
+    <button id="demo" aria-pressed="false" title="Plays the patterns 1 to 4, as they are, and turns the knobs">Demo</button>
+    <button id="midi" aria-pressed="false" title="Plays from a MIDI keyboard">MIDI</button>
+    <span>A key plays</span><div class="choice" id="mode" role="radiogroup" aria-label="What a key plays"></div>
+    <button id="reset" title="Every knob and every pattern back to its first place">Reset</button>
+    <button id="panic" title="Stops everything (Escape)">Stop all</button>
+  </nav>
+  <details id="setup"><summary>Inside the instrument</summary><div id="setup-knobs"></div></details>
+</main>
+<footer>
+  <p>In the grid a click writes the note of a step, and another one makes the step silent; <strong>Up</strong> and <strong>Down</strong> move it one octave, then two. An <strong>accent</strong> is louder and opens the filter more, again more when several follow each other. A step with <strong>slide</strong> holds its note until the next one, whose pitch glides. With the arrows of the keyboard: a step is a place of the grid, <kbd>↑</kbd> <kbd>↓</kbd> its note, <kbd>Enter</kbd> plays it or not, <kbd>+</kbd> <kbd>-</kbd> its octave, <kbd>A</kbd> and <kbd>S</kbd> its accent and its slide.</p>
+  <p>Computer keyboard (by position): the rows <kbd>Z X C V B N M</kbd> and <kbd>Q W E R T Y U I O P</kbd>, with the black keys above them, an octave away with <kbd>←</kbd> <kbd>→</kbd>, and <kbd>space</kbd> to play or stop. Notes that overlap slide; with <kbd>shift</kbd>, or at the bottom of a key, they have an accent. While a pattern plays, a key that is held transposes it. From a <strong>MIDI</strong> keyboard a velocity of 100 or more is an accent, and the controllers 74, 71, 81 and 7 are the cutoff, the resonance, the envelope and the volume. A double click puts a knob back to its first place. Your patterns stay in this browser.</p>
+  <p>Nothing is sampled: an oscillator, a filter of four poles, two envelopes, and the steps. The DSP, sequencer included, is <a href="https://faust.grame.fr">Faust</a> compiled to WebAssembly by faust-rs, a port of <a href="https://github.com/RobinSchmidt/Open303">Open303</a> by Robin Schmidt (MIT) and of its JSFX version, Acid Reign, in <a href="https://github.com/chmaha/DSP-Ports-JSFX">DSP-Ports-JSFX</a> by chmaha (GPL-3.0 or later). It is not affiliated with the makers of the instruments that it models. The sources, the library and the plugin are on <a href="https://github.com/sletz/faust-acid">GitHub</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

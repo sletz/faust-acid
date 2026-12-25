@@ -1,0 +1,426 @@
+//##################################### acid.lib #########################################
+// Acid bass library. Its official prefix is `ac`.
+//
+// The monophonic bass synthesizer of acid house, and the sequencer that plays it: the Faust port of Acid Reign, the JSFX version by
+// chmaha ([DSP-Ports-JSFX](https://github.com/chmaha/DSP-Ports-JSFX)) of [Open303](https://github.com/RobinSchmidt/Open303) by
+// Robin Schmidt.
+//
+// * **the oscillator**: a saw, or a square that is made of it, and all that is between the two;
+// * **the filter**: a ladder of four poles with a high pass in its feedback, at four times the sampling rate, and fifteen other
+//   responses;
+// * **the accent**: a loud note opens the filter more, and several in a row open it more and more;
+// * **the slide**: a note that starts before the end of the one before is not struck, its pitch glides;
+// * **the sequencer**: sixteen steps, each with its note, its octave, its accent and its slide.
+//
+// The functions are in these sections:
+//
+// * [The synthesizer](#the-synthesizer): the whole voice, its oscillator and its filter.
+// * [The sequencer](#the-sequencer): the steps, and the clock that reads them.
+//
+// | To | Use |
+// | --- | --- |
+// | play a bass line | `sequencer.play : voice.sound` |
+// | play the synthesizer from a keyboard | `voice.sound` |
+// | put any sound through its filter | `filter` |
+// | play another synthesizer with the sequencer | `sequencer.play` |
+//
+// #### Structure of the instrument
+//
+// ![The stages of the instrument, from the steps to the output](images/acid-model.svg)
+//
+// The library compiles with [faust-rs](https://github.com/grame-cncm/faust-rs) and with the C++ compiler of Faust, in single or
+// in double precision.
+//
+// #### Structure of the library
+//
+// ![The functions and the files of the library](images/acid-library.svg)
+//########################################################################################
+
+declare name "Acid bass library";
+declare author "Grame, after Open303 by Robin Schmidt and its JSFX port by chmaha";
+declare copyright "Copyright (C) 2009 Robin Schmidt (Open303), 2026 chmaha (JSFX port), Grame (Faust port)";
+declare license "GPL-3.0-or-later";
+declare version "0.5.0";
+
+ma = library("maths.lib");
+ba = library("basics.lib");
+si = library("signals.lib");
+ro = library("routes.lib");
+it = library("interpolators.lib");
+at = library("acidtables.lib");
+
+//****************************** Internal: the steps of a filter ******************************
+// A filter is here a function of its states and of a sample, that gives its new states and its output. `_one` runs it once for each
+// sample, `_four` four times, on four signals that are the four quarters of a sample. `live` is 0 to empty the states.
+_one(n, live, step) = (step ~ par(i, n, *(live))) : par(i, n, !), _;
+_four(n, live, step) = (seq(i, 4, (step, si.bus(3)) : (si.bus(n), ro.cross1n(3))) ~ par(i, n, *(live))) : par(i, n, !), si.bus(4);
+_rate = 4 * ma.SR;
+
+_high(f, rate, x1, y1, x) = x, y, y with {
+  a = exp(-2 * ma.PI * f / rate);
+  y = 0.5 * (1 + a) * (x - x1) + a * y1;
+};
+_all(f, rate, x1, y1, x) = x, y, y with {
+  t = tan(ma.PI * f / rate);
+  c = (t - 1) / (t + 1);
+  y = c * (x - y1) + x1;
+};
+// The state variable filter: the new states, then the low and the band pass
+_variable(f, k, s1, s2, x) = band + g * high, low + g * band, low, band with {
+  g = tan(ma.PI * f / ma.SR);
+  high = (x - (g + k) * s1 - s2) / (1 + g * (g + k));
+  band = g * high + s1;
+  low = g * band + s2;
+};
+_low(f, k, s1, s2, x) = _variable(f, k, s1, s2, x) : _, _, _, !;
+_notch(f, k, s1, s2, x) = _variable(f, k, s1, s2, x) : _, _, !, x - k * _;
+_section(k, s1, s2, x) = c(2) * x - c(4) * y + s2, c(3) * x - c(5) * y, y with { c(i) = ba.take(i, at.section(k)); y = c(1) * x + s1; };
+_elliptic(live) = seq(i, 6, _four(2, live, _section(i))) : par(i, 4, *(at.gain));
+_decimated(live) = _elliptic(live) : !, !, !, _;
+
+//****************************** Internal: the knobs ******************************
+// A knob that somebody turns, without a click. It starts at its place, and not at 0
+_glide(ms, x) = loop ~ _ with { loop(y) = ba.if(1', y + (1 - ba.tau2pole(ms / 1000)) * (x - y), x); };
+_frac(x) = x - floor(x);
+_pick(list, i) = list : ba.selectn(outputs(list), int(i));
+_horner(x, (c, cs)) = c + x * _horner(x, cs);
+_horner(x, c) = c;
+
+//****************************** Internal: the oscillator, four times in a sample ******************************
+// The phase goes from 0 to 1, and comes back to 0 with `live`
+_oscillator(live, shape, freq) = par(i, 4, ma.neg(wave(start + i * step : _frac))) with {
+  step = freq / _rate;
+  start = (\(p).(_frac(p * live + 4 * step)) ~ _)' * live;
+  // The wave that has all its partials under the Nyquist frequency, or almost
+  poor = sum(i, at.mips - 1, step * at.size >= pow(2, i - 1)) * at.size;
+  wave(p) = (1 - shape) * read(at.saw) + 0.5 * shape * read(at.square) with {
+    x = p * at.size;
+    k = int(x);
+    read(table) = it.interpolate_linear(x - k, value(k), value((k + 1) & (at.size - 1))) with {
+      value(j) = table, int(poor + j) : rdtable;
+    };
+  };
+};
+
+//****************************** Internal: the filter ******************************
+// Its coefficients: polynomials of Open303, that replace the exact formulas, and are the instrument
+_coefficients(mode, cutoff, resonance) = ba.if(acid, b, 1 + a), ba.if(acid, k * r, r * around), (1 + (k / 17 - 1) * r) * (1 + r) with {
+  acid = mode == 15;
+  w = 2 * ma.PI * min(20000, max(200, cutoff)) / _rate;
+  r = (1 - exp(-3 * resonance)) / (1 - exp(-3));
+  // The ladder of the fifteen other responses
+  a = _horner(w, (-0.9999999999857464, 0.9999999927726119, -0.9999994950291231, 0.9583192455599817, -0.9164580250284832, 0.8736418933533319,
+                  -0.8249882473764324, 0.7529691648678890, -0.6297350825423579, 0.4439739664918068, -0.2365036766021623, 0.08168739417977708, -0.01341281325101042));
+  around = _horner(w, (4.000000000000113, 3.999999999650040, 1.000000012124230, -0.1666668203490468, -0.08333236384240325, 0.002079921151733780,
+                       0.002784706718370008, -0.00002022131730719448, -0.00004554677015609929));
+  // The one of the instrument
+  f = w * sqrt(0.5) / (2 * ma.PI);
+  b = (0.00045522346 + 6.1922189 * f) / (1 + 12.358354 * f + 4.4156345 * f * f);
+  k = _horner(f, (16.998792, 213.87126, 614.95611, -476.47308, -5837.7917, 7198.6997, 1));
+};
+// One pass: the high pass in the feedback, then the four poles
+_ladder(mode, b, k, g, fx, fy, y1, y2, y3, y4, x) = (_high(150, _rate, fx, fy, k * y4) : _, _, !), par(i, 4, ba.if(acid, one(i), other(i))), ba.if(acid, 2 * g * a4, mixed) with {
+  acid = mode == 15;
+  back = _high(150, _rate, fx, fy, k * y4) : !, !, _;
+  one(i) = ba.take(i + 1, (a1, a2, a3, a4));
+  other(i) = ba.take(i + 1, (r1, r2, r3, r4));
+  // Four poles that load each other, as the diodes do
+  a0 = x - back;
+  a1 = y1 + 2 * b * (a0 - y1 + y2);
+  a2 = y2 + b * (a1 - 2 * y2 + y3);
+  a3 = y3 + b * (a2 - 2 * y3 + y4);
+  a4 = y4 + b * (a3 - 2 * y4);
+  // Four poles one after the other, that saturate. The JSFX runs them three times: `s`, `p`, then `r`, the one of Open303
+  a = b - 1;
+  r0 = 0.125 * x - back;
+  bent(v) = u - u * u * u / 6 with { u = max(0 - sqrt(2), min(sqrt(2), v)); };
+  s1 = bent(b * r0 - a * y1);
+  s2 = bent(b * s1 - a * y2);
+  s3 = bent(b * s2 - a * y3);
+  s4 = bent(b * s3 - a * y4);
+  p1 = b * r0 - a * s1;
+  p2 = b * p1 - a * s2;
+  p3 = b * p2 - a * s3;
+  p4 = bent(b * p3 - a * s4);
+  r1 = r0 + a * (r0 - p1);
+  r2 = r1 + a * (r1 - p2);
+  r3 = r2 + a * (r2 - p3);
+  r4 = r3 + a * (r3 - p4);
+  mixed = 8 * (r0 * of(0) + r1 * of(1) + r2 * of(2) + r3 * of(3) + r4 * of(4));
+  //         flat   low pass           high pass          band pass
+  of(0) = _pick((1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1), mode);
+  of(1) = _pick((0, 1, 0, 0, 0, -1, -2, -3, -4, 0, 0, 1, 0, 1, 1, 0), mode);
+  of(2) = _pick((0, 0, 1, 0, 0, 0, 1, 3, 6, 1, 0, -3, 1, -2, -1, 0), mode);
+  of(3) = _pick((0, 0, 0, 1, 0, 0, 0, -1, -4, -2, 1, 3, -1, 1, 0, 0), mode);
+  of(4) = _pick((0, 0, 0, 0, 1, 0, 0, 0, 1, 1, -1, -1, 0, 0, 0, 0), mode);
+};
+_filter(live, mode, cutoff, resonance) = _four(6, live, _ladder(mode, coefficient(0), coefficient(1), coefficient(2))) with {
+  coefficient(i) = _coefficients(mode, cutoff, resonance) : ba.selector(i, 3);
+};
+
+//============================== The synthesizer =========================================
+// The voice, and two of its parts alone.
+//========================================================================================
+
+//-----------------------------------`(ac.)voice`--------------------------------------------
+// The synthesizer, as an environment. `voice.sound` plays it. Its other fields are its knobs: replace the ones to change between
+// brackets.
+//
+// ![The envelopes of two notes, and what the accent and the slide do](images/acid-voice.svg)
+//
+// #### Usage
+//
+// ```
+// voice.sound(key, accented, gate, strike) : _
+// ```
+//
+// Where:
+//
+// * `key`: the MIDI note. When it changes while `gate` is 1, the pitch glides
+// * `accented`: 1 for a loud note
+// * `gate`: 1 as long as the note is held
+// * `strike`: 1 for one sample when the note starts. A slide has none
+//
+// | Field | |
+// | --- | --- |
+// | `shape` | from 0, a saw, to 1, a square: 0.85 |
+// | `tuning` | A4, in Hz: 440. `bend`: in semitones, 0 |
+// | `cutoff`, `resonance` | of the filter: 500 Hz, and from 0 to 1, 0.5 |
+// | `envelope`, `decay` | how far the envelope opens the filter, from 0 to 1, 0.25, and its time in ms, 400 |
+// | `accent`, `accentDecay` | what an accent adds, from 0 to 1, 0.5, and the decay of its envelope in ms, 200 |
+// | `mode` | the response of the filter, as in `filter`: 15 |
+// | `slide`, `attack` | the time of the slide and the one that the filter takes to open, in ms: 60 and 0 |
+// | `ampDecay`, `ampSustain`, `ampRelease` | the envelope of the level: 1230 ms, 0, 1 ms. An accented note always takes 50 ms to end |
+// | `volume` | a gain: 0.5 |
+// | `running` | 1 while a sequencer plays: 0. Otherwise the voice sleeps after its note, and the next one finds its filters empty |
+// | `show(x)` | what the frequency of the filter goes through: `x`. For a bargraph |
+//
+// #### Example
+//
+// ```
+// ac = library("acid.lib");
+// ba = library("basics.lib");
+// // A note, then one that slides to the octave
+// gate = button("gate");
+// acid = ac.voice[cutoff = hslider("cutoff", 400, 314, 2394, 1); resonance = 0.9; envelope = 0.6;];
+// process = acid.sound(36 + 12 * checkbox("octave"), 0, gate, ba.impulsify(gate));
+// ```
+//
+// #### Test
+//
+// ```
+// ac = library("acid.lib");
+// ba = library("basics.lib");
+// beat = ba.period(int(ba.sec2samp(0.25)));
+// voice_test = ac.voice.sound(36, 1, beat < ba.sec2samp(0.12), beat == 0);
+// ```
+//--------------------------------------------------------------------------------------------
+declare voice license "GPL-3.0-or-later";
+voice = environment {
+  shape = 0.85;
+  tuning = 440;
+  bend = 0;
+  cutoff = 500;
+  resonance = 0.5;
+  envelope = 0.25;
+  decay = 400;
+  accent = 0.5;
+  accentDecay = 200;
+  mode = 15;
+  slide = 60;
+  attack = 0;
+  ampDecay = 1230;
+  ampSustain = 0;
+  ampRelease = 1;
+  volume = 0.5;
+  running = 0;
+  show(x) = x;
+
+  sound(key, accented, gate, strike) = _oscillator(live, _glide(5, shape), pitch) : _four(2, live, _high(44.486, _rate)) : _filter(live, mode, opening, _glide(5, resonance))
+      : _decimated(live) : _one(2, live, _all(14.008, ma.SR)) : _one(2, live, _high(24.167, ma.SR)) : _one(2, live, _notch(7.5164, wide)) : *(level) : *(_glide(5, volume)) with {
+    wide = 2 * ma.sinh(0.5 * log(2) * 4.7 * w / sin(w)) with { w = 2 * ma.PI * 7.5164 / ma.SR; };
+    pole(ms) = ba.tau2pole(ms / 1000);
+
+    // The pitch: a note that is struck is there at once, the others glide
+    target = tuning * pow(2, (key - 69) / 12);
+    pitch = min(20000, (\(f).(ba.if(strike, target, target + pole(slide) * (f - target))) ~ _) * pow(2, bend / 12));
+
+    // The envelope of the filter, then the one that the attack softens, and the one of the accents, that a next accent finds not yet empty
+    contour = \(e).(ba.if(strike, 1, e * ba.if(accented, pole(accentDecay), pole(decay)))) ~ _;
+    follow(ms, x) = \(y).(ba.if(awake, x + pole(ms) * (y - x), y)) ~ _;
+    boost = accented * _glide(5, accent);
+    opening = min(20000, max(200, hertz * pow(2, scale * (follow(attack, contour) - offset) + boost * follow(15, contour * accented)))) : show;
+    hertz = _glide(5, cutoff);
+    amount = _glide(5, envelope);
+    // Where the knob is in its range, and what the envelope then does: measured by Robin Schmidt on the instrument
+    place = log(hertz / 313.8152786059267) / log(2394.411986817546 / 313.8152786059267);
+    scale = (3.773996325111173 * amount + 0.736965594166206) * (1 - place) + (4.194548788411135 * amount + 0.864344900642434) * place;
+    offset = 0.048292930943553 * place + 0.294391201442418;
+
+    // The envelope of the level, that a low pass keeps from clicking. When it is over, the voice sleeps, and its filters are empty
+    level = amplitude : !, !, !, !, _;
+    asleep = amplitude : !, !, !, _, !;
+    live = 1 - asleep';
+    awake = strike | (running > 0) | (asleep' == 0);
+    amplitude = tick ~ (_, _, _, _) with {
+      tick(e0, s1, s2, asleep0) = e, smooth, (e < 1e-8) & (gate == 0) & (abs(out) < 1e-8) & (running == 0), out with {
+        e = ba.if(strike, 1, ba.if(gate, ampSustain + pole(ampDecay) * (e0 - ampSustain), e0 * ba.if(accented, pole(50), pole(ampRelease)))) : ended;
+        lows = _low(200, sqrt(2), s1 * (1 - asleep0), s2 * (1 - asleep0), e + (gate > 0) * (0.45 + 4 * boost) * contour);
+        smooth = lows : _, _, !;
+        out = lows : !, !, ended;
+        ended(x) = x * (abs(x) > 1e-15);        // no subnormal number after a note
+      };
+    };
+  };
+};
+
+//-----------------------------------`(ac.)oscillator`--------------------------------------------
+// The oscillator alone: waves without partials above the Nyquist frequency, read four times in a sample and then filtered.
+//
+// #### Usage
+//
+// ```
+// oscillator(shape, freq) : _
+// ```
+//
+// Where:
+//
+// * `shape`: from 0, a saw, to 1, a square. The square is weaker, and not symmetrical
+// * `freq`: in Hz
+//
+// #### Test
+//
+// ```
+// ac = library("acid.lib");
+// oscillator_test = ac.oscillator(0.85, 110);
+// ```
+//--------------------------------------------------------------------------------------------
+declare oscillator license "GPL-3.0-or-later";
+oscillator(shape, freq) = _oscillator(1, shape, freq) : _decimated(1);
+
+//-----------------------------------`(ac.)filter`--------------------------------------------
+// The filter alone, for any sound. It works at four times the sampling rate.
+//
+// ![The responses of the filter](images/acid-filter.svg)
+//
+// #### Usage
+//
+// ```
+// _ : filter(mode, cutoff, resonance) : _
+// ```
+//
+// Where:
+//
+// * `mode`: 15 for the filter of the instrument. The others are a ladder that saturates: 0 as it is; 1 to 4 low pass of 6, 12, 18 and
+//   24 dB per octave; 5 to 8 high pass; 9 to 14 band pass, 12/12, 6/18, 18/6, 6/12, 12/6 and 6/6. Their poles
+//   are at three times `cutoff`, as in the JSFX: it runs three versions of their ladder one after the other, and Open303 only the last
+// * `cutoff`: in Hz, from 200 to 20000
+// * `resonance`: from 0 to 1
+//
+// #### Test
+//
+// ```
+// ac = library("acid.lib");
+// no = library("noises.lib");
+// filter_test = 0.2 * no.noise : ac.filter(15, 800, 0.8);
+// ```
+//--------------------------------------------------------------------------------------------
+declare filter license "GPL-3.0-or-later";
+filter(mode, cutoff, resonance, x) = 4 * x, 0, 0, 0 : _elliptic(1) : _filter(1, mode, cutoff, resonance) : _decimated(1);
+
+//============================== The sequencer ===========================================
+// The sixteen steps and their clock.
+//========================================================================================
+
+//-----------------------------------`(ac.)sequencer`--------------------------------------------
+// The sequencer, as an environment. `sequencer.play` gives what a voice needs. Its other fields are the steps: functions of the
+// number of the step, from 0 to 15.
+//
+// ![Eight steps, and the signals that the sequencer makes of them](images/acid-sequencer.svg)
+//
+// #### Usage
+//
+// ```
+// sequencer.play(root, run, restart, position) : _,_,_,_
+// ```
+//
+// It gives the four arguments of `voice.sound`: the key, the accent, the gate, and the strike.
+//
+// Where:
+//
+// * `root`: the MIDI note that a step with the note 0 and the octave 0 plays. The next step takes a new one
+// * `run`: 1 to play
+// * `restart`: 1 to come back to `position` at once
+// * `position`: where it starts, in steps from the start of a bar. It can also follow a host: when it changes, and is not where the
+//   sequencer is, the sequencer jumps to it
+//
+// | Field | |
+// | --- | --- |
+// | `tempo` | in beats per minute, of four steps: 120 |
+// | `length` | how long a note is held, from 0 to 1 for the whole step: 0.5 |
+// | `on(s)` | 1 for a step that plays: 1. The others are silent |
+// | `note(s)`, `octave(s)` | the key: 0 and 0 |
+// | `accent(s)` | 1 for a loud note: 0 |
+// | `slide(s)` | 1 to hold the note until the next step, that is not struck: 0 |
+//
+// `sequencer.step(root, run, restart, position)` is the step that plays, from 0 to 15.
+//
+// #### Example
+//
+// ```
+// ac = library("acid.lib");
+// ba = library("basics.lib");
+// line = ac.sequencer[note(s) = (0, 0, 12, 0, 3, 0, 10, 12) : ba.selectn(8, s % 8); accent(s) = s % 5 == 2; slide(s) = s % 8 > 5;];
+// process = line.play(33, checkbox("run"), 0, 0) : ac.voice[running = 1; resonance = 0.8;].sound;
+// ```
+//
+// #### Test
+//
+// ```
+// ac = library("acid.lib");
+// sequencer_test = ac.sequencer[slide(s) = s % 4 == 1; octave(s) = s % 4 == 2;].play(36, 1, 0, 0) : ac.voice.sound;
+// ```
+//--------------------------------------------------------------------------------------------
+declare sequencer license "GPL-3.0-or-later";
+sequencer = environment {
+  tempo = 120;
+  length = 0.5;
+  on(s) = 1;
+  note(s) = 0;
+  octave(s) = 0;
+  accent(s) = 0;
+  slide(s) = 0;
+
+  step(root, run, restart, position) = _clock(tempo, run > 0, restart, position) : _, !, !;
+  play(root, run, restart, position) = key, accented, gate, strike with {
+    clock = _clock(tempo, run > 0, restart, position);
+    s = clock : _, !, !;
+    onset = clock : !, _, !;
+    start = clock : !, !, _;
+    played = onset & (on(s) > 0);
+    key = max(0, min(127, root + note(s) + 12 * octave(s))) : ba.sAndH(played);
+    accented = accent(s) > 0 : ba.sAndH(played);
+    // A step that slides, to a step that plays, holds its note until there
+    tied = \(t).(ba.if(played, (slide(s) > 0) & (on((s + 1) % 16) > 0), t & (onset == 0) & (start == 0))) ~ _;
+    strike = played & ((tied' == 0) | start);
+    age = \(n).(ba.if(played, 0, min(1 << 30, n + 1))) ~ _;
+    // What has ended does not start again when somebody moves the length
+    held = \(h).(played | (h & (run > 0) & (start == 0) & (tied | (age < int(length * _stepLength(tempo) + 0.5))))) ~ _;
+    gate = (run > 0) & held;
+  };
+};
+_stepLength(tempo) = 15 * ma.SR / tempo;    // in samples
+// The step that plays, 1 when it begins, 1 when the clock starts. The time is counted in samples from the start of the step
+_clock(tempo, run, restart, position) = tick ~ (_, _) : _, !, _, _ with {
+  start = run & ((run' == 0) | restart);
+  long = _stepLength(tempo);
+  there = floor(position + 1e-6);
+  tick(s0, t0) = s, t, onset, start with {
+    next = t0 + 1 >= long * (1 - 1e-6);
+    away = position - (s0 + (t0 + 1) / long);
+    jump = (position != position') & (abs(away - 16 * rint(away / 16)) > 0.01);
+    s = ba.if(start | jump, int(there) & 15, (s0 + (run & next)) & 15);
+    t = ba.if(start | jump, max(0, position - there) * long, ba.if(run, t0 + 1 - long * next, t0));
+    onset = run & ba.if(start, position - there < 1e-6, s != s0);
+  };
+};

@@ -1,0 +1,58 @@
+Faust Acid, a Faust port of Acid Reign and Open303
+https://github.com/sletz/faust-acid
+
+Copyright (C) 2026 Stéphane Letz (GRAME), for the port and what it adds.
+Copyright (c) 2009 Robin Schmidt (www.rs-met.com), for Open303, the model of the
+instrument: https://github.com/RobinSchmidt/Open303
+Copyright (C) 2026 chmaha, for Acid Reign, the JSFX version of Open303:
+https://github.com/chmaha/DSP-Ports-JSFX
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (SPDX: GPL-3.0-or-later). It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file LICENSE, or
+https://www.gnu.org/licenses/.
+
+The port is a modified version of Acid Reign 1.1 (the commit of
+reference/UPSTREAM_COMMIT). It was made in December 2026: the signal processing
+and the sequencer rewritten in Faust (dsp/), the tables computed again
+(dsp/acidtables.lib), a new plugin (plugin/) and a new web page (web/).
+
+Open303 is under the MIT license:
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+make parity downloads DSP-Ports-JSFX and ysfx (Apache License 2.0,
+https://github.com/JoepVanlier/ysfx) to run the original. Neither is in this
+repository, nor in the plugin.
+
+This project is not affiliated with the makers of the instruments that it
+models, nor endorsed by them.
+
+The binaries of the plugin also contain:
+
+- iPlug2, Copyright (C) the iPlug 2 Developers (zlib-like license), with the
+  libraries it includes, among them NanoVG and MetalNanoVG (zlib), RtAudio and
+  RtMidi (MIT): https://github.com/iPlug2/iPlug2
+- the VST3 SDK, Copyright (C) Steinberg Media Technologies GmbH (MIT license).
+  VST is a trademark of Steinberg Media Technologies GmbH.
+- CLAP and clap-helpers, Copyright (C) Alexandre Bique (MIT license).
+- the Roboto font, Copyright (C) Google (Apache License 2.0).

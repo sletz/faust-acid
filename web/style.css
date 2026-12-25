@@ -1,0 +1,91 @@
+:root { --night: #0e100d; --panel: #1b1e19; --well: #121410; --edge: #3a4035; --steel: #a7b09c; --paper: #eff3e8; --glow: #cdf03a; --hot: #ff7a3d; --quiet: #929b87; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1180px; padding: 16px; background: var(--night); color: var(--paper); font: 14px/1.45 system-ui, sans-serif; }
+header, nav, #bar, .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+header { margin-bottom: 14px; }
+h1 { margin: 0; font-size: 22px; font-weight: 500; }
+h1 small { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--quiet); }
+header a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 6px; color: var(--paper); text-decoration: none; }
+header a:hover { border-color: var(--steel); }
+#status { margin-left: auto; color: var(--quiet); font-variant-numeric: tabular-nums; }
+button, select { min-height: 36px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--well); color: var(--paper); font: inherit; cursor: pointer; touch-action: manipulation; }
+button:hover, select:hover { border-color: var(--steel); }
+:is(button, select, summary, .knob, .step, header a):focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+button.lit, button[aria-pressed=true], button[aria-checked=true] { border-color: var(--glow); background: var(--glow); color: #1a2003; }
+section { border: 1px solid var(--edge); background: var(--panel); }
+#synth { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: center; padding: 14px 16px; border-radius: 12px 12px 0 0; }
+#view { width: 100%; height: 132px; border-radius: 8px; background: var(--well); }
+#knobs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 4px; }
+.knob { display: grid; justify-items: center; width: 92px; border-radius: 8px; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.knob svg { width: 62px; height: 62px; }
+.knob .track { fill: none; stroke: var(--edge); stroke-width: 3; }
+.knob .value { fill: none; stroke: var(--glow); stroke-width: 3; }
+.knob .cap { fill: #0b0c0a; stroke: #59614f; }
+.knob .mark { stroke: var(--paper); stroke-width: 2.5; stroke-linecap: round; }
+.knob b { font-weight: 500; font-size: 13px; line-height: 1.3; text-align: center; }
+.knob output { font-size: 12px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.knob.small { width: 78px; }
+.knob.small svg { width: 44px; height: 44px; }
+#sequencer { padding: 12px 16px 14px; border-top: 0; }
+#bar { gap: 10px 16px; margin-bottom: 12px; }
+#bar span, nav span { color: var(--quiet); }
+#play { min-width: 84px; min-height: 46px; font-size: 16px; font-weight: 600; }
+#patterns { display: grid; grid-template-columns: repeat(8, 32px); gap: 3px; }
+#patterns button { min-height: 26px; padding: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+#patterns button.empty:not([aria-checked=true]) { color: #6b7462; }
+#patterns button.playing { box-shadow: 0 0 0 2px var(--hot); }
+#tools button { padding: 6px 10px; }
+#time { display: flex; gap: 2px; margin-left: auto; }
+#grid { display: grid; grid-template-columns: 34px repeat(16, minmax(0, 1fr)); gap: 3px; user-select: none; -webkit-user-select: none; }
+.names, .step { display: grid; grid-template-rows: 20px repeat(12, 15px) 6px repeat(4, 24px); gap: 2px; border-radius: 5px; }
+.names { font-size: 11.5px; line-height: 15px; color: var(--quiet); text-align: right; padding-right: 4px; }
+.names :nth-child(n+15) { line-height: 24px; }
+.names .root { color: var(--glow); }
+.step { cursor: pointer; }
+.step i { display: grid; place-items: center; border-radius: 3px; background: var(--well); font: 500 12px/1 system-ui, sans-serif; color: var(--quiet); }
+.step i.black { background: #0a0b09; }
+.step.beat i.white:not(.note) { background: #1f231c; }
+.step i:hover { outline: 1px solid var(--steel); }
+.step i.lamp { background: none; font-variant-numeric: tabular-nums; }
+.step i.note { background: var(--glow); }
+.step.accented i.note { background: var(--hot); }
+.step i.tie { background: linear-gradient(90deg, var(--glow) 50%, #cdf03a33); }
+.step.accented i.tie { background: linear-gradient(90deg, var(--hot) 50%, #ff7a3d33); }
+.step.off i.note { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
+.step i.button { border: 1px solid var(--edge); }
+.step i.button.on { border-color: var(--glow); background: #cdf03a26; color: var(--glow); }
+.step i.accent.on { border-color: var(--hot); background: #ff7a3d2b; color: var(--hot); }
+.step.off i.button { opacity: .45; }
+.step.now { background: #ffffff14; }
+.step.now i.lamp { background: var(--hot); color: #210c00; }
+#keyboard { border-top: 0; border-radius: 0 0 12px 12px; padding: 0 16px 14px; }
+#keys { position: relative; height: 112px; border: 1px solid var(--edge); border-top: 4px solid #6d8212; background: #0a0c0e; touch-action: none; user-select: none; -webkit-user-select: none; }
+#keys i { position: absolute; top: 0; height: 100%; border: 1px solid #a3a99b; border-radius: 0 0 4px 4px; background: var(--paper); cursor: pointer; }
+#keys i.black { z-index: 1; height: 62%; border-color: #000; background: #1a1d18; }
+#keys i.down { background: var(--glow); }
+#keys i.black.down { background: #93ae1f; }
+#keys small { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 11px; color: #6c7364; pointer-events: none; }
+nav { margin: 14px 0; }
+.choice { display: flex; }
+.choice button { border-radius: 0; margin-left: -1px; }
+.choice button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.choice button:last-child { border-radius: 0 6px 6px 0; }
+.choice button:hover, .choice button:focus-visible { z-index: 1; }
+#setup { padding: 10px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); }
+summary { cursor: pointer; }
+#setup-knobs { display: flex; flex-wrap: wrap; gap: 12px 8px; margin-top: 12px; align-items: flex-start; }
+#setup-knobs .knob { width: 88px; }
+#setup-knobs label { display: grid; gap: 6px; width: 148px; font-weight: 500; font-size: 13px; text-align: center; }
+footer { margin-top: 18px; font-size: 12.5px; color: var(--quiet); }
+footer p { max-width: 100ch; margin: 6px 0; }
+footer a { color: #b5cf55; }
+kbd { padding: 0 4px; border: 1px solid var(--edge); border-radius: 3px; font: inherit; }
+@media (max-width: 860px) {
+  #synth { grid-template-columns: 1fr; } #knobs { justify-content: space-evenly; } .knob { width: 84px; } #time { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  body { padding: 10px; } #status { order: 3; flex: 1 0 60%; margin: 0; } header a { order: 4; } #audio { margin-left: auto; }
+  #synth, #sequencer { padding: 10px; } #keyboard { padding: 0 10px 10px; } .knob { width: 74px; } .knob svg { width: 52px; height: 52px; }
+  /* The sixteen steps in two rows of eight */
+  #grid { grid-template-columns: 30px repeat(8, minmax(0, 1fr)); row-gap: 14px; } #keys small { display: none; }
+}
